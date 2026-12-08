@@ -14,6 +14,12 @@ jobs:
       
       - name: Install required system packages
         run: |
+          # The package index of the runner image goes stale when Ubuntu
+          # replaces a package version (installs then fail with 404): refresh
+          # it first. Retries cover slow or briefly unavailable mirrors.
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries
+          sudo apt-get update
+
           # Docs
           # API docs with doxygen (built via makefile, needs cmake),
           # generating graphs with doxygen requires dot.
