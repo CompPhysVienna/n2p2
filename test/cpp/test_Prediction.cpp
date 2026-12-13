@@ -337,6 +337,110 @@ CommitteeMemberResult predictCommitteeMember(size_t const c)
     return r;
 }
 
+// The charge equilibration of a structure repeated (e.g. with other
+// electronegativities or hardness, as for each member of a committee) must
+// give the same 4G-HDNNP forces: the derivatives of its matrix
+// (Atom::dAdrQ) were added to those of the previous one.
+BOOST_AUTO_TEST_SUITE(RepeatedEvaluationTests)
+
+// A structure predicted twice (neighbor list, symmetry functions and charge
+// equilibration again): same energy, forces and charges. The neighbor list
+// of the second call was appended to the first one (2G: H2O_RPBE-D3,
+// normalized model; 4G: H2O_RPBE-D3_4G).
+void requireRepeatedPredictionSame(string const& name)
+{
+    BOOST_REQUIRE(copy_directory_recursively("../../examples/nnp-predict/"
+                                             + name, "test"));
+    bfs::current_path("test");
+
+    Prediction p;
+    p.log.writeToStdout = false;
+    p.setup();
+    p.readStructureFromFile();
+    p.predict();
+    double const energy = p.structure.energy;
+    vector<Vec3D> forces;
+    vector<double> charges;
+    for (auto const& a : p.structure.atoms)
+    {
+        forces.push_back(a.f);
+        charges.push_back(a.charge);
+    }
+    // predict() leaves the structure in physical units.
+    if (p.useNormalization())
+    {
+        p.structure.toNormalizedUnits(p.getMeanEnergy(),
+                                      p.getConvEnergy(),
+                                      p.getConvLength(),
+                                      p.getConvCharge());
+    }
+    p.predict();
+    BOOST_TEST_INFO(name << " energy");
+    REQUIRE_CLOSE_TO_REFERENCE(energy, p.structure.energy,
+                               Tolerance(0.0, 1.0E-13));
+    for (size_t i = 0; i < p.structure.atoms.size(); ++i)
+    {
+        Atom const& a = p.structure.atoms.at(i);
+        BOOST_TEST_INFO(name << " atom " << i << " charge");
+        REQUIRE_CLOSE_TO_REFERENCE(charges.at(i), a.charge,
+                                   Tolerance(1.0E-12, 1.0E-12));
+        for (size_t k = 0; k < 3; ++k)
+        {
+            BOOST_TEST_INFO(name << " atom " << i << " force " << k);
+            REQUIRE_CLOSE_TO_REFERENCE(forces.at(i)[k], a.f[k],
+                                       Tolerance(1.0E-12, 1.0E-12));
+        }
+    }
+
+    bfs::current_path("..");
+    bfs::remove_all("test");
+}
+
+BOOST_FIXTURE_TEST_CASE(RepeatedPrediction2G_Same, FixtureRepairDir)
+{
+    requireRepeatedPredictionSame("H2O_RPBE-D3");
+}
+
+BOOST_FIXTURE_TEST_CASE(RepeatedPrediction4G_Same, FixtureRepairDir)
+{
+    requireRepeatedPredictionSame("H2O_RPBE-D3_4G");
+}
+
+BOOST_FIXTURE_TEST_CASE(RepeatedChargeEquilibration4G_SameForces,
+                        FixtureRepairDir)
+{
+    string const example = "../../examples/nnp-predict/H2O_RPBE-D3_4G";
+    BOOST_REQUIRE(copy_directory_recursively(example, "test"));
+    bfs::current_path("test");
+
+    Prediction p;
+    p.log.writeToStdout = false;
+    p.setup();
+    p.readStructureFromFile();
+    p.predict();
+    vector<Vec3D> forces;
+    for (auto const& a : p.structure.atoms) forces.push_back(a.f);
+    // Same structure, neighbor lists and networks: only the charge
+    // equilibration with its derivatives and the forces again.
+    p.chargeEquilibration(p.structure, true);
+    p.calculateForces(p.structure);
+    for (size_t i = 0; i < p.structure.atoms.size(); ++i)
+    {
+        for (size_t k = 0; k < 3; ++k)
+        {
+            BOOST_TEST_INFO("Atom " << i << " force component " << k);
+            REQUIRE_CLOSE_TO_REFERENCE(forces.at(i)[k],
+                                       p.structure.atoms.at(i).f[k],
+                                       Tolerance(1.0E-12, 1.0E-12));
+        }
+    }
+
+    bfs::current_path("..");
+    bfs::remove_all("test");
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
 BOOST_AUTO_TEST_SUITE(CommitteeTests)
 
 BOOST_FIXTURE_TEST_CASE(CommitteePrediction_MatchesMembersEvaluatedAlone,

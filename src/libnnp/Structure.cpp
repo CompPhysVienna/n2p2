@@ -289,6 +289,11 @@ void Structure::calculateNeighborList(
                                         double      cutoffRadius,
                                         bool        sortByDistance)
 {
+    // A neighbor list of an earlier call (e.g. the structure evaluated
+    // again) is replaced, not extended; the symmetry functions computed with
+    // it are recalculated.
+    if (hasNeighborList) clearNeighborList();
+
     cutoffRadius = max( cutoffRadius, maxCutoffRadiusOverall );
     //cout << "CUTOFF: " << cutoffRadius << "\n";
 
@@ -905,8 +910,10 @@ void Structure::calculateDAdrQ(EwaldSetup&  ewaldSetup,
     for (size_t i = 0; i < numAtoms; ++i)
     {
         Atom &ai = atoms.at(i);
-        // dAdrQ(numAtoms+1,:) entries are zero
-        ai.dAdrQ.resize(numAtoms + 1);
+        // dAdrQ(numAtoms+1,:) entries are zero. Reset all entries: the sums
+        // below accumulate, and a structure may be evaluated again (e.g.
+        // other charges or positions) without clearElectrostatics().
+        ai.dAdrQ.assign(numAtoms + 1, Vec3D{});
     }
 
     if (isPeriodic)
@@ -1415,6 +1422,7 @@ void Structure::clearNeighborList()
         a.clearNeighborList();
     }
     hasNeighborList = false;
+    NeighborListIsSorted = false;
     hasSymmetryFunctions = false;
     hasSymmetryFunctionDerivatives = false;
 
