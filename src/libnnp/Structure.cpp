@@ -289,6 +289,11 @@ void Structure::calculateNeighborList(
                                         double      cutoffRadius,
                                         bool        sortByDistance)
 {
+    // A neighbor list of an earlier call (e.g. the structure evaluated
+    // again) is replaced, not extended; the symmetry functions computed with
+    // it are recalculated.
+    if (hasNeighborList) clearNeighborList();
+
     cutoffRadius = max( cutoffRadius, maxCutoffRadiusOverall );
     //cout << "CUTOFF: " << cutoffRadius << "\n";
 
@@ -1417,6 +1422,7 @@ void Structure::clearNeighborList()
         a.clearNeighborList();
     }
     hasNeighborList = false;
+    NeighborListIsSorted = false;
     hasSymmetryFunctions = false;
     hasSymmetryFunctionDerivatives = false;
 

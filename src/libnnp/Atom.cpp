@@ -319,6 +319,8 @@ void Atom::clearNeighborList(size_t const numElements)
     vector<size_t>(neighborsUnique).swap(neighborsUnique);
     neighbors.clear();
     vector<Atom::Neighbor>(neighbors).swap(neighbors);
+    neighborCutoffs.clear();
+    NeighborListIsSorted = false;
     hasNeighborList = false;
 
     return;
